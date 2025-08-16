@@ -1,0 +1,18 @@
+log:
+  level: "INFO"
+nats:
+  url: http://localhost:4222
+  streams:
+    dql:
+      name: DLQ
+      subjectRoot: dlq
+    cdevents:
+      name: CDEVENTS
+      subjectRoot: dev.cdevents
+server:
+  port: 8080
+  host: "localhost"
+  read_timeout: 30
+  write_timeout: 60
+  idle_timeout: 90
+shutdownGracePeriod: 25

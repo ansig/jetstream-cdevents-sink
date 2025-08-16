@@ -4,6 +4,6 @@ import (
 	cdevents "github.com/cdevents/sdk-go/pkg/api"
 )
 
-type Webhook interface {
-	Translate(data []byte) (cdevents.CDEvent, error)
+type Translator interface {
+	Parse(data []byte) (cdevents.CDEvent, error)
 }

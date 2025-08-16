@@ -21,7 +21,7 @@ func TestGiteaPush(t *testing.T) {
 			"full_name": "yoloco/project1",
 			"html_url": "http://git.example.com/yoloco/project1"
 		}
-	}	
+	}
 	`
 
 	pushNewBranchPayload := `{
@@ -64,7 +64,7 @@ func TestGiteaPush(t *testing.T) {
 		"before": "a359287123178c5d05654864e80ab6f3bfc3d78a",
 		"after": "9d7b2d18bf7f315c666a4b3607f47bd452e7c8d2",
 		"total_commits": 1
-	}	
+	}
 	`
 
 	for _, tc := range []struct {
@@ -105,9 +105,9 @@ func TestGiteaPush(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			translator := &GiteaPush{}
+			parser := &GiteaPush{}
 
-			cdEvent, err := translator.Translate([]byte(tc.payload))
+			cdEvent, err := parser.Parse([]byte(tc.payload))
 
 			if tc.expectedError != nil {
 				assert.Equal(t, tc.expectedError, err)
@@ -210,7 +210,7 @@ func TestGiteaPullRequest(t *testing.T) {
 		}
 	}`
 
-	translator := &GiteaPullRequest{}
+	parser := &GiteaPullRequest{}
 
 	for _, tc := range []struct {
 		title               string
@@ -250,7 +250,7 @@ func TestGiteaPullRequest(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			cdEvent, err := translator.Translate([]byte(tc.payload))
+			cdEvent, err := parser.Parse([]byte(tc.payload))
 
 			if tc.expectedError != nil {
 				assert.Equal(t, tc.expectedError, err)
@@ -309,7 +309,7 @@ func TestGiteaCreate(t *testing.T) {
 		}
   	}`
 
-	translator := &GiteaCreate{}
+	parser := &GiteaCreate{}
 
 	for _, tc := range []struct {
 		title               string
@@ -334,7 +334,7 @@ func TestGiteaCreate(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			cdEvent, err := translator.Translate([]byte(tc.payload))
+			cdEvent, err := parser.Parse([]byte(tc.payload))
 
 			if tc.expectedError != nil {
 				assert.Equal(t, tc.expectedError, err)
@@ -387,7 +387,7 @@ func TestGiteaDelete(t *testing.T) {
 		}
   	}`
 
-	translator := &GiteaDelete{}
+	parser := &GiteaDelete{}
 
 	for _, tc := range []struct {
 		title               string
@@ -412,7 +412,7 @@ func TestGiteaDelete(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			cdEvent, err := translator.Translate([]byte(tc.payload))
+			cdEvent, err := parser.Parse([]byte(tc.payload))
 
 			if tc.expectedError != nil {
 				assert.Equal(t, tc.expectedError, err)

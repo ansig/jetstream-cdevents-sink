@@ -1,3 +1,6 @@
+build:
+	go build -o build/sink.go cmd/server/main.go
+
 kind-build-and-load:
 	./scripts/kind-build-and-load.sh
 

@@ -6,23 +6,23 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/ansig/jetstream-cdevents-sink/internal/structs"
+	"github.com/ansig/jetstream-cdevents-sink/internal/models"
 	cdevents "github.com/cdevents/sdk-go/pkg/api"
 	cdeventsv04 "github.com/cdevents/sdk-go/pkg/api/v04"
 )
 
 var (
-	ErrNoCommitsOnPushEvent  error = errors.New("Push event contains no new commits, will not convert to a CD Event")
-	ErrMissingRequiredFields error = errors.New("Event payload is missing required fields, cannot convert to a CD Event")
-	ErrUnsupportedPRAction   error = errors.New("Unsupported Gitea Pull Request action, cannot convert to a CD Event")
-	ErrUnsupportedRefType    error = errors.New("Unsupported Gitea Create ref type, cannot convert to a CD Event")
+	ErrNoCommitsOnPushEvent  error = errors.New("push event contains no new commits, will not convert to a CD Event")
+	ErrMissingRequiredFields error = errors.New("event payload is missing required fields, cannot convert to a CD Event")
+	ErrUnsupportedPRAction   error = errors.New("unsupported Gitea Pull Request action, cannot convert to a CD Event")
+	ErrUnsupportedRefType    error = errors.New("unsupported Gitea Create ref type, cannot convert to a CD Event")
 )
 
 type GiteaPush struct{}
 
-func (g *GiteaPush) Translate(data []byte) (cdevents.CDEvent, error) {
+func (g *GiteaPush) Parse(data []byte) (cdevents.CDEvent, error) {
 
-	var giteaEvent structs.GiteaPushEvent
+	var giteaEvent models.GiteaPushEvent
 	if err := json.Unmarshal(data, &giteaEvent); err != nil {
 		return nil, err
 	}
@@ -59,9 +59,9 @@ func (g *GiteaPush) Translate(data []byte) (cdevents.CDEvent, error) {
 
 type GiteaPullRequest struct{}
 
-func (g *GiteaPullRequest) Translate(data []byte) (cdevents.CDEvent, error) {
+func (g *GiteaPullRequest) Parse(data []byte) (cdevents.CDEvent, error) {
 
-	var giteaEvent structs.GiteaPullRequestEvent
+	var giteaEvent models.GiteaPullRequestEvent
 	if err := json.Unmarshal(data, &giteaEvent); err != nil {
 		return nil, err
 	}
@@ -118,9 +118,9 @@ func (g *GiteaPullRequest) Translate(data []byte) (cdevents.CDEvent, error) {
 
 type GiteaCreate struct{}
 
-func (g *GiteaCreate) Translate(data []byte) (cdevents.CDEvent, error) {
+func (g *GiteaCreate) Parse(data []byte) (cdevents.CDEvent, error) {
 
-	var giteaEvent structs.GiteaCreateEvent
+	var giteaEvent models.GiteaCreateEvent
 	if err := json.Unmarshal(data, &giteaEvent); err != nil {
 		return nil, err
 	}
@@ -155,9 +155,9 @@ func (g *GiteaCreate) Translate(data []byte) (cdevents.CDEvent, error) {
 
 type GiteaDelete struct{}
 
-func (g *GiteaDelete) Translate(data []byte) (cdevents.CDEvent, error) {
+func (g *GiteaDelete) Parse(data []byte) (cdevents.CDEvent, error) {
 
-	var giteaEvent structs.GiteaDeleteEvent
+	var giteaEvent models.GiteaDeleteEvent
 	if err := json.Unmarshal(data, &giteaEvent); err != nil {
 		return nil, err
 	}
@@ -208,13 +208,13 @@ func addSourcesFromRepositoryUrl(giteaEvent interface{}, cdEvent cdevents.CDEven
 
 	var rawRepoUrl string
 	switch v := giteaEvent.(type) {
-	case structs.GiteaCreateEvent:
+	case models.GiteaCreateEvent:
 		rawRepoUrl = v.Repository.HtmlUrl
-	case structs.GiteaDeleteEvent:
+	case models.GiteaDeleteEvent:
 		rawRepoUrl = v.Repository.HtmlUrl
-	case structs.GiteaPushEvent:
+	case models.GiteaPushEvent:
 		rawRepoUrl = v.Repository.HtmlUrl
-	case structs.GiteaPullRequestEvent:
+	case models.GiteaPullRequestEvent:
 		rawRepoUrl = v.Repository.HtmlUrl
 	default:
 		panic(fmt.Sprintf("failed to extract repository URL from Gitea event with type: %T", giteaEvent))
