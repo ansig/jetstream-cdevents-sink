@@ -99,7 +99,9 @@ func (g *GiteaPullRequest) Parse(data []byte) (cdevents.CDEvent, error) {
 		return nil, ErrUnsupportedPRAction
 	}
 
-	addSourcesFromRepositoryUrl(giteaEvent, cdEvent)
+	if err := addSourcesFromRepositoryUrl(giteaEvent, cdEvent); err != nil {
+		return nil, err
+	}
 
 	if giteaEvent.PullRequest.Id == 0 {
 		return nil, ErrMissingRequiredFields
@@ -125,6 +127,10 @@ func (g *GiteaCreate) Parse(data []byte) (cdevents.CDEvent, error) {
 		return nil, err
 	}
 
+	if giteaEvent.Repository.FullName == "" {
+		return nil, ErrMissingRequiredFields
+	}
+
 	var cdEvent cdevents.CDEvent
 
 	switch giteaEvent.RefType {
@@ -139,7 +145,9 @@ func (g *GiteaCreate) Parse(data []byte) (cdevents.CDEvent, error) {
 		return nil, ErrUnsupportedRefType
 	}
 
-	addSourcesFromRepositoryUrl(giteaEvent, cdEvent)
+	if err := addSourcesFromRepositoryUrl(giteaEvent, cdEvent); err != nil {
+		return nil, err
+	}
 
 	if giteaEvent.Ref == "" {
 		return nil, ErrMissingRequiredFields
@@ -162,6 +170,10 @@ func (g *GiteaDelete) Parse(data []byte) (cdevents.CDEvent, error) {
 		return nil, err
 	}
 
+	if giteaEvent.Repository.FullName == "" {
+		return nil, ErrMissingRequiredFields
+	}
+
 	var cdEvent cdevents.CDEvent
 
 	switch giteaEvent.RefType {
@@ -176,7 +188,9 @@ func (g *GiteaDelete) Parse(data []byte) (cdevents.CDEvent, error) {
 		return nil, ErrUnsupportedRefType
 	}
 
-	addSourcesFromRepositoryUrl(giteaEvent, cdEvent)
+	if err := addSourcesFromRepositoryUrl(giteaEvent, cdEvent); err != nil {
+		return nil, err
+	}
 
 	if giteaEvent.Ref == "" {
 		return nil, ErrMissingRequiredFields
@@ -227,6 +241,9 @@ func addSourcesFromRepositoryUrl(giteaEvent interface{}, cdEvent cdevents.CDEven
 	repoUrl, err := url.Parse(rawRepoUrl)
 	if err != nil {
 		return err
+	}
+	if !repoUrl.IsAbs() || repoUrl.Host == "" {
+		return errors.New("repository URL must be absolute and include a host")
 	}
 
 	cdEvent.SetSource(repoUrl.Host)

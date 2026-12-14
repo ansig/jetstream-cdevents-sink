@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/ansig/jetstream-cdevents-sink/internal/config"
 	"github.com/ansig/jetstream-cdevents-sink/internal/health"
@@ -48,9 +49,9 @@ func NewServer(
 	server.httpServer = &http.Server{
 		Addr:         net.JoinHostPort(server.cfg.Host, strconv.Itoa(server.cfg.Port)),
 		Handler:      mux,
-		ReadTimeout:  server.cfg.ReadTimeout,
-		WriteTimeout: server.cfg.WriteTimeout,
-		IdleTimeout:  server.cfg.IdleTimeout,
+		ReadTimeout:  time.Duration(server.cfg.ReadTimeout),
+		WriteTimeout: time.Duration(server.cfg.WriteTimeout),
+		IdleTimeout:  time.Duration(server.cfg.IdleTimeout),
 	}
 	return server
 }

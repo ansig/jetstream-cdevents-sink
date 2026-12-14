@@ -2,15 +2,16 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/ansig/jetstream-cdevents-sink/internal/config"
 	"github.com/ansig/jetstream-cdevents-sink/internal/natsx"
 	"github.com/ansig/jetstream-cdevents-sink/internal/server"
-	"golang.org/x/sync/errgroup"
 )
 
 func NewLogger(level string, out io.Writer) *slog.Logger {
@@ -34,30 +35,22 @@ func NewLogger(level string, out io.Writer) *slog.Logger {
 }
 
 func GracefulShutdown(logger *slog.Logger, cfg *config.Config, server *server.Server, natsClient *natsx.Client) error {
-
 	logger.Debug("Initiating graceful shutdown...")
 
-	g, ctx := errgroup.WithContext(context.Background())
-	ctx, cancel := context.WithTimeout(ctx, cfg.ShutdownGracePeriod)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.ShutdownGracePeriod))
 	defer cancel()
 
-	g.Go(func() error {
-		if err := natsClient.Shutdown(ctx); err != nil {
-			logger.Error("NATS client shutdown unsuccessful", "error", err.Error())
-			return err
-		}
-		return nil
-	})
+	serverErr := server.Shutdown(ctx)
+	if serverErr != nil {
+		logger.Error("Server shutdown unsuccessful", "error", serverErr.Error())
+	}
 
-	g.Go(func() error {
-		if err := server.Shutdown(ctx); err != nil {
-			logger.Error("Server shutdown unsuccessful", "error", err.Error())
-			return err
-		}
-		return nil
-	})
+	natsErr := natsClient.Shutdown(ctx)
+	if natsErr != nil {
+		logger.Error("NATS client shutdown unsuccessful", "error", natsErr.Error())
+	}
 
-	if err := g.Wait(); err != nil {
+	if err := errors.Join(serverErr, natsErr); err != nil {
 		logger.Error("Graceful shutdown unsuccessful", "error", err.Error())
 		return err
 	}

@@ -437,3 +437,68 @@ func TestGiteaDelete(t *testing.T) {
 		})
 	}
 }
+
+func TestGiteaTranslatorsRejectInvalidRepositoryData(t *testing.T) {
+	tests := []struct {
+		name    string
+		parser  Translator
+		payload string
+	}{
+		{
+			name:   "pull request missing repository URL",
+			parser: &GiteaPullRequest{},
+			payload: `{
+				"action": "opened",
+				"pull_request": {"id": 3, "title": "Fix something"},
+				"repository": {"full_name": "yoloco/project1"}
+			}`,
+		},
+		{
+			name:   "create missing repository name",
+			parser: &GiteaCreate{},
+			payload: `{
+				"ref": "main",
+				"ref_type": "branch",
+				"repository": {"html_url": "https://git.example.com/yoloco/project1"}
+			}`,
+		},
+		{
+			name:   "create with relative repository URL",
+			parser: &GiteaCreate{},
+			payload: `{
+				"ref": "main",
+				"ref_type": "branch",
+				"repository": {
+					"full_name": "yoloco/project1",
+					"html_url": "git.example.com/yoloco/project1"
+				}
+			}`,
+		},
+		{
+			name:   "delete missing repository URL",
+			parser: &GiteaDelete{},
+			payload: `{
+				"ref": "main",
+				"ref_type": "branch",
+				"repository": {"full_name": "yoloco/project1"}
+			}`,
+		},
+		{
+			name:   "delete missing repository name",
+			parser: &GiteaDelete{},
+			payload: `{
+				"ref": "main",
+				"ref_type": "branch",
+				"repository": {"html_url": "https://git.example.com/yoloco/project1"}
+			}`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := tc.parser.Parse([]byte(tc.payload)); err == nil {
+				t.Fatal("Parse succeeded with invalid repository data")
+			}
+		})
+	}
+}

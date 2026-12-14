@@ -16,7 +16,7 @@ COPY . .
 
 ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 
-RUN go build -ldflags="-w -s" -o /bin/sink ./cmd/server/main
+RUN go build -ldflags="-w -s" -o /bin/sink ./cmd/server
 
 FROM scratch
 

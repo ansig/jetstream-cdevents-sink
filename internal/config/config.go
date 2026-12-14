@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -9,12 +10,28 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
+type Duration time.Duration
+
+func (d *Duration) UnmarshalYAML(unmarshal func(interface{}) error) error {
+	var value string
+	if err := unmarshal(&value); err != nil {
+		return err
+	}
+
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return fmt.Errorf("invalid duration %q: %w", value, err)
+	}
+	*d = Duration(duration)
+	return nil
+}
+
 type ServerConfig struct {
-	Port         int           `yaml:"port" envconfig:"SERVER_PORT"`
-	Host         string        `yaml:"host" envconfig:"SERVER_HOST"`
-	ReadTimeout  time.Duration `yaml:"read_timeout"`
-	WriteTimeout time.Duration `yaml:"write_timeout"`
-	IdleTimeout  time.Duration `yaml:"idle_timeout"`
+	Port         int      `yaml:"port" envconfig:"SERVER_PORT"`
+	Host         string   `yaml:"host" envconfig:"SERVER_HOST"`
+	ReadTimeout  Duration `yaml:"read_timeout"`
+	WriteTimeout Duration `yaml:"write_timeout"`
+	IdleTimeout  Duration `yaml:"idle_timeout"`
 }
 
 type NatsStreamConfig struct {
@@ -37,10 +54,10 @@ type LogConfig struct {
 }
 
 type Config struct {
-	Log                 LogConfig     `yaml:"log"`
-	NATS                NatsConfig    `yaml:"nats"`
-	Server              ServerConfig  `yaml:"server"`
-	ShutdownGracePeriod time.Duration `yaml:"shutdownGracePeriod"`
+	Log                 LogConfig    `yaml:"log"`
+	NATS                NatsConfig   `yaml:"nats"`
+	Server              ServerConfig `yaml:"server"`
+	ShutdownGracePeriod Duration     `yaml:"shutdownGracePeriod"`
 }
 
 func newConfigWithDefaults() *Config {
@@ -63,12 +80,12 @@ func newConfigWithDefaults() *Config {
 		},
 		Server: ServerConfig{
 			Port:         8080,
-			Host:         "localhost",
-			ReadTimeout:  time.Second * 30,
-			WriteTimeout: time.Second * 60,
-			IdleTimeout:  time.Second * 90,
+			Host:         "0.0.0.0",
+			ReadTimeout:  Duration(time.Second * 30),
+			WriteTimeout: Duration(time.Second * 60),
+			IdleTimeout:  Duration(time.Second * 90),
 		},
-		ShutdownGracePeriod: time.Second * 25,
+		ShutdownGracePeriod: Duration(time.Second * 25),
 	}
 }
 
@@ -81,7 +98,7 @@ func Load(path string) (*Config, error) {
 			return nil, err
 		}
 
-		if err := yaml.Unmarshal(data, cfg); err != nil {
+		if err := yaml.UnmarshalStrict(data, cfg); err != nil {
 			return nil, err
 		}
 	}

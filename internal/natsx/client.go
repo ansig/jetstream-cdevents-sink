@@ -26,6 +26,7 @@ type Client struct {
 	mu      sync.RWMutex
 	nc      *nats.Conn
 	js      jetstream.JetStream
+	jsMu    sync.Mutex
 	ready   bool
 	readyMu sync.RWMutex
 }
@@ -86,11 +87,10 @@ func (c *Client) Connect(ctx context.Context) error {
 }
 
 func (c *Client) Shutdown(ctx context.Context) error {
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if c.nc == nil {
+	c.mu.RLock()
+	nc := c.nc
+	c.mu.RUnlock()
+	if nc == nil {
 		return errNoConnection
 	}
 
@@ -98,7 +98,7 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	go func() {
 		defer close(shutdownErrors)
 		c.logger.Debug("Draining NATS client connection...")
-		if err := c.nc.Drain(); err != nil {
+		if err := nc.Drain(); err != nil {
 			shutdownErrors <- err
 			return
 		}
@@ -109,14 +109,14 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	case err := <-shutdownErrors:
 		return err
 	case <-ctx.Done():
-		c.nc.Close()
+		nc.Close()
 		return ctx.Err()
 	}
 }
 
 func (c *Client) NatsConn() (*nats.Conn, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	if c.nc == nil {
 		return nil, errNoConnection
@@ -126,16 +126,17 @@ func (c *Client) NatsConn() (*nats.Conn, error) {
 }
 
 func (c *Client) JetStream() (jetstream.JetStream, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.jsMu.Lock()
+	defer c.jsMu.Unlock()
 
 	if c.js == nil {
 		c.logger.Debug("creating new Jetstream interface")
-		if c.nc == nil {
+		nc, err := c.NatsConn()
+		if err != nil {
 			c.logger.Error("No NATS connection exists")
 			return nil, errNoConnection
 		}
-		js, err := jetstream.New(c.nc)
+		js, err := jetstream.New(nc)
 		if err != nil {
 			c.logger.Error("Failed to create new Jetstream interface", "error", err.Error())
 			return nil, err
@@ -178,7 +179,9 @@ func (c *Client) IsReady() bool {
 
 func (c *Client) onDisconnect(nc *nats.Conn, err error) {
 	c.setReady(false)
+	c.jsMu.Lock()
 	c.js = nil
+	c.jsMu.Unlock()
 	if err != nil {
 		c.logger.Error("Disconnected from NATS instance", "error", err.Error())
 	}
