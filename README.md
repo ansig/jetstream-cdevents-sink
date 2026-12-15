@@ -11,6 +11,13 @@ names and subject filters. By default, the streams must capture `dev.cdevents.>`
 and `dlq.>` respectively. Stream names and subject roots can be changed in the
 configuration file.
 
+## HTTP endpoints
+
+`POST /cdevents` accepts a JSON CDEvent and publishes it to the configured
+CDEvents stream. If parsing fails, the sink publishes a `dev.cdevents.error`
+CloudEvent to the DLQ stream's `<subjectRoot>.parse-error` subject. Its data
+contains parse/request metadata and the original payload.
+
 ## Architecture
 
 ![Architecture Diagram](docs/architecture.png)

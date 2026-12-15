@@ -12,6 +12,7 @@ import (
 
 	"github.com/ansig/jetstream-cdevents-sink/internal/config"
 	"github.com/ansig/jetstream-cdevents-sink/internal/health"
+	"github.com/ansig/jetstream-cdevents-sink/internal/natsx"
 	"github.com/ansig/jetstream-cdevents-sink/internal/routes"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -32,6 +33,8 @@ func NewServer(
 	cfg config.ServerConfig,
 	healthChecker health.HealthChecker,
 	promReg *prometheus.Registry,
+	natsClient *natsx.Client,
+	dlqSubjectRoot string,
 ) *Server {
 	mux := http.NewServeMux()
 
@@ -39,7 +42,9 @@ func NewServer(
 		logger,
 		mux,
 		healthChecker,
-		promReg)
+		promReg,
+		natsClient,
+		dlqSubjectRoot)
 
 	server := &Server{
 		cfg:    cfg,

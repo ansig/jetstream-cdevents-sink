@@ -11,7 +11,7 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
-type WorkQueuePublisher interface {
+type JetstreamPublisher interface {
 	Publish(ctx context.Context, subject string, data []byte) error
 }
 

@@ -42,7 +42,7 @@ func run(ctx context.Context, out io.Writer, getenv func(string) string) error {
 	natsClient := natsx.NewClient(logger, cfg.NATS)
 	healthMonitor.RegisterReadinessChecker(natsClient)
 
-	server := server.NewServer(logger, cfg.Server, healthMonitor, reg)
+	server := server.NewServer(logger, cfg.Server, healthMonitor, reg, natsClient, cfg.NATS.Streams.DLQ.SubjectRoot)
 	healthMonitor.RegisterChecker(server)
 	serverErrors := server.Start()
 
