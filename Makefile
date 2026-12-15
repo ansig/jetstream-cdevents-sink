@@ -1,3 +1,9 @@
+.PHONY: build kind-build-and-load deploy-example reload-example delete-example
+
+build:
+	mkdir -p build
+	go build -o build/sink ./cmd/server
+
 kind-build-and-load:
 	./scripts/kind-build-and-load.sh
 

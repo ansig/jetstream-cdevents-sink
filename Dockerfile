@@ -1,24 +1,28 @@
-FROM golang:1.23 AS builder
+FROM golang:1.24 AS builder
 
-ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY go.mod go.sum ./
+
 RUN go mod download
 
 COPY . .
 
-RUN go build -o server .
+ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 
-FROM alpine:latest
+RUN go build -ldflags="-w -s" -o /bin/sink ./cmd/server
 
-RUN apk --no-cache add ca-certificates
+FROM scratch
 
-WORKDIR /root/
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 
-COPY --from=builder /app/server .
+COPY --from=builder /bin/sink /bin/sink
 
-EXPOSE 8080
-
-CMD ["./server"]
+ENTRYPOINT ["/bin/sink"]

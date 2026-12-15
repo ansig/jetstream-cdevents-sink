@@ -1,4 +1,4 @@
-package metrics
+package handlers
 
 import (
 	"net/http"
@@ -8,14 +8,20 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-type Middleware interface {
-	// WrapHandler wraps the given HTTP handler for instrumentation.
-	WrapHandler(handlerName string, handler http.Handler) http.HandlerFunc
-}
-
-type middleware struct {
+type PrometheusMiddleware struct {
 	buckets  []float64
 	registry prometheus.Registerer
+}
+
+func NewPrometheusMiddleware(registry prometheus.Registerer, buckets []float64) *PrometheusMiddleware {
+	if buckets == nil {
+		buckets = prometheus.DefBuckets
+	}
+
+	return &PrometheusMiddleware{
+		buckets:  buckets,
+		registry: registry,
+	}
 }
 
 // WrapHandler wraps the given HTTP handler for instrumentation:
@@ -24,7 +30,7 @@ type middleware struct {
 // Each has a constant label named "handler" with the provided handlerName as
 // value.
 // Based on: https://github.com/prometheus/client_golang/blob/main/examples/middleware/httpmiddleware/httpmiddleware.go
-func (m *middleware) WrapHandler(handlerName string, handler http.Handler) http.HandlerFunc {
+func (m *PrometheusMiddleware) WrapHandler(handlerName string, handler http.Handler) http.HandlerFunc {
 	reg := prometheus.WrapRegistererWith(prometheus.Labels{"handler": handlerName}, m.registry)
 
 	requestsTotal := promauto.With(reg).NewCounterVec(
@@ -71,15 +77,4 @@ func (m *middleware) WrapHandler(handlerName string, handler http.Handler) http.
 	)
 
 	return base.ServeHTTP
-}
-
-func NewMiddleware(registry prometheus.Registerer, buckets []float64) Middleware {
-	if buckets == nil {
-		buckets = prometheus.DefBuckets
-	}
-
-	return &middleware{
-		buckets:  buckets,
-		registry: registry,
-	}
 }

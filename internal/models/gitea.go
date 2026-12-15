@@ -1,4 +1,4 @@
-package structs
+package models
 
 type GiteaPushEvent struct {
 	Ref          string   `json:"ref"`
