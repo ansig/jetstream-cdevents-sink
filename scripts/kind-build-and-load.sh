@@ -1,7 +1,7 @@
 #!/bin/bash
 
-IMAGE_NAME="gitea-cdevents-adapter:latest"
-TAR_FILE="gitea-cdevents-adapter.tar"
+IMAGE_NAME="jetstream-cdevents-adapter:latest"
+TAR_FILE="jetstream-cdevents-adapter.tar"
 
 echo "Building image with Podman..."
 podman build -t "$IMAGE_NAME" .
