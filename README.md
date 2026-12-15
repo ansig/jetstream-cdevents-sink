@@ -18,6 +18,11 @@ CDEvents stream. If parsing fails, the sink publishes a `dev.cdevents.error`
 CloudEvent to the DLQ stream's `<subjectRoot>.parse-error` subject. Its data
 contains parse/request metadata and the original payload.
 
+`POST /webhook/gitea` accepts Gitea webhook JSON and dispatches supported `push`,
+`pull_request`, `create`, and `delete` events using the `X-Gitea-Event` header.
+Converted events are published to the configured CDEvents stream; unsupported
+or invalid messages are sent to the same DLQ subject.
+
 ## Architecture
 
 ![Architecture Diagram](docs/architecture.png)

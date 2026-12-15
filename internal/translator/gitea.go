@@ -16,7 +16,27 @@ var (
 	ErrMissingRequiredFields error = errors.New("event payload is missing required fields, cannot convert to a CD Event")
 	ErrUnsupportedPRAction   error = errors.New("unsupported Gitea Pull Request action, cannot convert to a CD Event")
 	ErrUnsupportedRefType    error = errors.New("unsupported Gitea Create ref type, cannot convert to a CD Event")
+	ErrUnsupportedGiteaEvent error = errors.New("unsupported Gitea webhook event, cannot convert to a CD Event")
 )
+
+type Gitea struct {
+	EventType string
+}
+
+func (g *Gitea) Parse(data []byte) (cdevents.CDEvent, error) {
+	switch g.EventType {
+	case "push":
+		return (&GiteaPush{}).Parse(data)
+	case "pull_request":
+		return (&GiteaPullRequest{}).Parse(data)
+	case "create":
+		return (&GiteaCreate{}).Parse(data)
+	case "delete":
+		return (&GiteaDelete{}).Parse(data)
+	default:
+		return nil, ErrUnsupportedGiteaEvent
+	}
+}
 
 type GiteaPush struct{}
 

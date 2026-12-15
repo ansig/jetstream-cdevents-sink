@@ -27,6 +27,11 @@ func AddCommonRoutes(
 	mux.Handle("/ready", metricsMiddleware.WrapHandler("/ready", healthHandlerManager.ReadinessHandler()))
 	cdeventsHandlerManager := handlers.NewCDEventsHandlerManager(logger, natsClient, dlqSubjectRoot)
 	mux.Handle("/cdevents", metricsMiddleware.WrapHandler("/cdevents", cdeventsHandlerManager.Handler()))
+	giteaWebhookHandlerManager := handlers.NewGiteaWebhookHandlerManager(logger, natsClient, dlqSubjectRoot)
+	mux.Handle(
+		"/webhook/gitea",
+		metricsMiddleware.WrapHandler("/webhook/gitea", giteaWebhookHandlerManager.Handler()),
+	)
 
 	mux.Handle("/metrics", promhttp.HandlerFor(promReg, promhttp.HandlerOpts{EnableOpenMetrics: true}))
 }

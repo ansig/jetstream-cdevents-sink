@@ -13,18 +13,22 @@ import (
 	"github.com/ansig/jetstream-cdevents-sink/internal/natsx"
 	"github.com/ansig/jetstream-cdevents-sink/internal/parser"
 	"github.com/ansig/jetstream-cdevents-sink/internal/publishers"
+	"github.com/ansig/jetstream-cdevents-sink/internal/translator"
+	cdevents "github.com/cdevents/sdk-go/pkg/api"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/nats-io/nats.go"
 )
 
 type cdeventPublisherFactory func() (publishers.CDEventPublisher, error)
+type requestParser func(*http.Request, []byte) (cdevents.CDEvent, error)
 
 type cdeventsHandlerManager struct {
 	logger           *slog.Logger
-	parser           parser.Parser
+	parse            requestParser
 	publisherFactory cdeventPublisherFactory
 	dlqPublisher     publishers.JetstreamPublisher
 	dlqSubject       string
+	errorSource      string
 }
 
 func NewCDEventsHandlerManager(
@@ -32,9 +36,44 @@ func NewCDEventsHandlerManager(
 	client *natsx.Client,
 	dlqSubjectRoot string,
 ) *cdeventsHandlerManager {
+	jsonParser := &parser.Json{}
+	return newCDEventsHandlerManager(
+		logger,
+		client,
+		dlqSubjectRoot,
+		"jetstream-cdevents-sink/cdevents",
+		func(_ *http.Request, payload []byte) (cdevents.CDEvent, error) {
+			return jsonParser.Parse(payload)
+		},
+	)
+}
+
+func NewGiteaWebhookHandlerManager(
+	logger *slog.Logger,
+	client *natsx.Client,
+	dlqSubjectRoot string,
+) *cdeventsHandlerManager {
+	return newCDEventsHandlerManager(
+		logger,
+		client,
+		dlqSubjectRoot,
+		"jetstream-cdevents-sink/webhook/gitea",
+		func(r *http.Request, payload []byte) (cdevents.CDEvent, error) {
+			return (&translator.Gitea{EventType: r.Header.Get("X-Gitea-Event")}).Parse(payload)
+		},
+	)
+}
+
+func newCDEventsHandlerManager(
+	logger *slog.Logger,
+	client *natsx.Client,
+	dlqSubjectRoot string,
+	errorSource string,
+	parse requestParser,
+) *cdeventsHandlerManager {
 	return &cdeventsHandlerManager{
 		logger: logger,
-		parser: &parser.Json{},
+		parse:  parse,
 		publisherFactory: func() (publishers.CDEventPublisher, error) {
 			conn, err := client.NatsConn()
 			if err != nil {
@@ -44,6 +83,7 @@ func NewCDEventsHandlerManager(
 		},
 		dlqPublisher: publishers.NewJetstreamPublisher(logger, client),
 		dlqSubject:   strings.TrimSuffix(dlqSubjectRoot, ".") + ".parse-error",
+		errorSource:  errorSource,
 	}
 }
 
@@ -60,7 +100,7 @@ func (h *cdeventsHandlerManager) Handler() http.Handler {
 			return
 		}
 
-		event, err := h.parser.Parse(payload)
+		event, err := h.parse(r, payload)
 		if err != nil {
 			if publishErr := h.publishParseError(r.Context(), r, payload, err); publishErr != nil {
 				h.logger.Error("Failed to publish parse error to DLQ", "error", publishErr.Error())
@@ -96,7 +136,7 @@ func (h *cdeventsHandlerManager) publishParseError(
 	event := cloudevents.NewEvent()
 	receivedAt := time.Now().UTC()
 	event.SetID(nats.NewInbox())
-	event.SetSource("jetstream-cdevents-sink/cdevents")
+	event.SetSource(h.errorSource)
 	event.SetType("dev.cdevents.error")
 	event.SetTime(receivedAt)
 
@@ -104,18 +144,22 @@ func (h *cdeventsHandlerManager) publishParseError(
 	if json.Valid(payload) {
 		originalPayload = json.RawMessage(payload)
 	}
+	metadata := map[string]string{
+		"error":        parseErr.Error(),
+		"method":       r.Method,
+		"path":         r.URL.Path,
+		"content_type": r.Header.Get("Content-Type"),
+		"received_at":  receivedAt.Format(time.RFC3339Nano),
+	}
+	if giteaEvent := r.Header.Get("X-Gitea-Event"); giteaEvent != "" {
+		metadata["gitea_event"] = giteaEvent
+	}
 	data := struct {
 		Metadata map[string]string `json:"metadata"`
 		Payload  interface{}       `json:"payload"`
 	}{
-		Metadata: map[string]string{
-			"error":        parseErr.Error(),
-			"method":       r.Method,
-			"path":         r.URL.Path,
-			"content_type": r.Header.Get("Content-Type"),
-			"received_at":  receivedAt.Format(time.RFC3339Nano),
-		},
-		Payload: originalPayload,
+		Metadata: metadata,
+		Payload:  originalPayload,
 	}
 	if err := event.SetData(cloudevents.ApplicationJSON, data); err != nil {
 		return fmt.Errorf("set error event data: %w", err)
