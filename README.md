@@ -25,7 +25,7 @@ or invalid messages are sent to the same DLQ subject.
 
 ## Architecture
 
-![Architecture Diagram](docs/architecture.png)
+![Architecture Diagram](docs/architecture.svg)
 
 [1]: https://docs.nats.io/nats-concepts/jetstream
 [2]: https://cdevents.dev/
