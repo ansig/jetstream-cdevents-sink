@@ -89,6 +89,9 @@ func newCDEventsHandlerManager(
 
 func (h *cdeventsHandlerManager) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		h.logger.Debug("Received request", "method", r.Method, "path", r.URL.Path, "content_type", r.Header.Get("Content-Type"))
+
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -102,6 +105,7 @@ func (h *cdeventsHandlerManager) Handler() http.Handler {
 
 		event, err := h.parse(r, payload)
 		if err != nil {
+			h.logger.Error("Failed to parse request body into CDEvent", "error", err.Error())
 			if publishErr := h.publishParseError(r.Context(), r, payload, err); publishErr != nil {
 				h.logger.Error("Failed to publish parse error to DLQ", "error", publishErr.Error())
 				http.Error(w, "Unable to publish message to DLQ", http.StatusInternalServerError)
@@ -110,6 +114,8 @@ func (h *cdeventsHandlerManager) Handler() http.Handler {
 			w.WriteHeader(http.StatusAccepted)
 			return
 		}
+
+		h.logger.Debug("Parsed CDEvent successfully", "event_type", event.GetType(), "event_id", event.GetSubjectId())
 
 		publisher, err := h.publisherFactory()
 		if err != nil {
@@ -122,6 +128,8 @@ func (h *cdeventsHandlerManager) Handler() http.Handler {
 			http.Error(w, "Unable to publish CDEvent", http.StatusInternalServerError)
 			return
 		}
+
+		h.logger.Debug("Published CDEvent successfully", "subject", event.GetType(), "event_id", event.GetSubjectId())
 
 		w.WriteHeader(http.StatusAccepted)
 	})
@@ -171,5 +179,6 @@ func (h *cdeventsHandlerManager) publishParseError(
 	if err := h.dlqPublisher.Publish(ctx, h.dlqSubject, encoded); err != nil {
 		return fmt.Errorf("publish error event: %w", err)
 	}
+	h.logger.Debug("Published parse error to DLQ successfully", "subject", h.dlqSubject, "event_id", event.ID())
 	return nil
 }
