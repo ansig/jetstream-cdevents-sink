@@ -11,6 +11,10 @@ names and subject filters. By default, the streams must capture `dev.cdevents.>`
 and `dlq.>` respectively. Stream names and subject roots can be changed in the
 configuration file.
 
+For servers that require username/password authentication, set `NATS_USER` and
+`NATS_PASSWORD` in the environment. Both variables are optional when connecting
+to a server without authentication.
+
 ## HTTP endpoints
 
 `POST /cdevents` accepts a JSON CDEvent and publishes it to the configured

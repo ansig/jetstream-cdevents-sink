@@ -45,8 +45,10 @@ type NatsStreamsConfig struct {
 }
 
 type NatsConfig struct {
-	URL     string            `yaml:"url" envconfig:"NATS_URL"`
-	Streams NatsStreamsConfig `yaml:"streams"`
+	URL      string            `yaml:"url" envconfig:"NATS_URL"`
+	Username string            `yaml:"username" envconfig:"NATS_USER"`
+	Password string            `yaml:"password" envconfig:"NATS_PASSWORD"`
+	Streams  NatsStreamsConfig `yaml:"streams"`
 }
 
 type LogConfig struct {

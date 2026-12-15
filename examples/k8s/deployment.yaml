@@ -21,6 +21,18 @@ spec:
           env:
             - name: NATS_URL
               value: "nats://nats.nats.svc.cluster.local:4222"
+            - name: NATS_USER
+              valueFrom:
+                secretKeyRef:
+                  name: nats-credentials
+                  key: username
+                  optional: true
+            - name: NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nats-credentials
+                  key: password
+                  optional: true
             - name: LOG_LEVEL
               value: Debug
             - name: SERVER_HOST

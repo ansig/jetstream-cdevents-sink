@@ -59,6 +59,9 @@ func (c *Client) Connect(ctx context.Context) error {
 		nats.MaxReconnects(-1),                 // Unlimited reconnect attempts
 		nats.ReconnectBufSize(5 * 1024 * 1024), // 5MB buffer
 	}
+	if c.cfg.Username != "" || c.cfg.Password != "" {
+		opts = append(opts, nats.UserInfo(c.cfg.Username, c.cfg.Password))
+	}
 
 	connected := make(chan struct{}, 1)
 	opts = append(opts, nats.ConnectHandler(func(nc *nats.Conn) {

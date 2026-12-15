@@ -48,6 +48,23 @@ shutdownGracePeriod: "25s"
 	}
 }
 
+func TestLoadNATSAuthenticationFromEnvironment(t *testing.T) {
+	t.Setenv("NATS_USER", "sink-user")
+	t.Setenv("NATS_PASSWORD", "sink-password")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := cfg.NATS.Username, "sink-user"; got != want {
+		t.Errorf("NATS username = %q, want %q", got, want)
+	}
+	if got, want := cfg.NATS.Password, "sink-password"; got != want {
+		t.Errorf("NATS password = %q, want %q", got, want)
+	}
+}
+
 func TestFullExampleConfigLoads(t *testing.T) {
 	path := filepath.Join("..", "..", "examples", "config", "full.yaml")
 	cfg, err := Load(path)
