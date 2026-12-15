@@ -73,7 +73,7 @@ func newConfigWithDefaults() *Config {
 					SubjectRoot: "dev.cdevents",
 				},
 				DLQ: NatsStreamConfig{
-					Name:        "invalid-message-channel",
+					Name:        "DLQ",
 					SubjectRoot: "dlq",
 				},
 			},
