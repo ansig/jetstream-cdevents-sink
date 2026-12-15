@@ -19,16 +19,18 @@ var (
 )
 
 type Client struct {
-	cfg     config.NatsConfig
-	live    bool
-	liveMu  sync.RWMutex
-	logger  *slog.Logger
-	mu      sync.RWMutex
-	nc      *nats.Conn
-	js      jetstream.JetStream
-	jsMu    sync.Mutex
-	ready   bool
-	readyMu sync.RWMutex
+	cfg          config.NatsConfig
+	live         bool
+	liveMu       sync.RWMutex
+	logger       *slog.Logger
+	mu           sync.RWMutex
+	nc           *nats.Conn
+	js           jetstream.JetStream
+	jsMu         sync.Mutex
+	connected    bool
+	streamsReady bool
+	ready        bool
+	readyMu      sync.RWMutex
 }
 
 func NewClient(logger *slog.Logger, cfg config.NatsConfig) *Client {
@@ -60,7 +62,7 @@ func (c *Client) Connect(ctx context.Context) error {
 
 	connected := make(chan struct{}, 1)
 	opts = append(opts, nats.ConnectHandler(func(nc *nats.Conn) {
-		c.setReady(true)
+		c.setConnected(true)
 		c.logger.Info("Connected to NATS", "url", nc.ConnectedUrlRedacted())
 		select {
 		case connected <- struct{}{}:
@@ -147,6 +149,57 @@ func (c *Client) JetStream() (jetstream.JetStream, error) {
 	return c.js, nil
 }
 
+func (c *Client) CheckStreams(ctx context.Context) error {
+	js, err := c.JetStream()
+	if err != nil {
+		return fmt.Errorf("get JetStream client: %w", err)
+	}
+
+	streams := []config.NatsStreamConfig{
+		c.cfg.Streams.CDEvents,
+		c.cfg.Streams.DLQ,
+	}
+	for _, streamConfig := range streams {
+		if streamConfig.Name == "" || streamConfig.SubjectRoot == "" {
+			return errors.New("JetStream stream name and subject root must be configured")
+		}
+
+		stream, err := js.Stream(ctx, streamConfig.Name)
+		if err != nil {
+			return fmt.Errorf("get JetStream stream %q: %w", streamConfig.Name, err)
+		}
+
+		info, err := stream.Info(ctx)
+		if err != nil {
+			return fmt.Errorf("get info for JetStream stream %q: %w", streamConfig.Name, err)
+		}
+
+		expectedSubject := streamConfig.SubjectRoot + ".>"
+		if !containsSubject(info.Config.Subjects, expectedSubject) {
+			return fmt.Errorf(
+				"JetStream stream %q is not configured for subject %q (configured subjects: %v)",
+				streamConfig.Name,
+				expectedSubject,
+				info.Config.Subjects,
+			)
+		}
+
+		c.logger.Info("JetStream stream is ready", "stream", streamConfig.Name, "subject", expectedSubject)
+	}
+
+	c.setStreamsReady(true)
+	return nil
+}
+
+func containsSubject(subjects []string, expected string) bool {
+	for _, subject := range subjects {
+		if subject == expected {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Client) setLive(live bool) {
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
@@ -156,13 +209,29 @@ func (c *Client) setLive(live bool) {
 	}
 }
 
-func (c *Client) setReady(ready bool) {
+func (c *Client) updateReadyState(update func()) {
 	c.readyMu.Lock()
-	defer c.readyMu.Unlock()
-	if c.ready != ready {
-		c.ready = ready
+	previous := c.ready
+	update()
+	c.ready = c.connected && c.streamsReady
+	ready := c.ready
+	c.readyMu.Unlock()
+
+	if previous != ready {
 		c.logger.Debug(fmt.Sprintf("NATS client readiness changed to: %t", ready))
 	}
+}
+
+func (c *Client) setConnected(connected bool) {
+	c.updateReadyState(func() {
+		c.connected = connected
+	})
+}
+
+func (c *Client) setStreamsReady(ready bool) {
+	c.updateReadyState(func() {
+		c.streamsReady = ready
+	})
 }
 
 func (c *Client) IsLive() bool {
@@ -178,7 +247,7 @@ func (c *Client) IsReady() bool {
 }
 
 func (c *Client) onDisconnect(nc *nats.Conn, err error) {
-	c.setReady(false)
+	c.setConnected(false)
 	c.jsMu.Lock()
 	c.js = nil
 	c.jsMu.Unlock()
@@ -188,7 +257,7 @@ func (c *Client) onDisconnect(nc *nats.Conn, err error) {
 }
 
 func (c *Client) onReconnect(nc *nats.Conn) {
-	c.setReady(true)
+	c.setConnected(true)
 	c.logger.Info("Reconnected to NATS instance", "url", nc.ConnectedUrlRedacted())
 }
 
@@ -202,6 +271,6 @@ func (c *Client) onReconnectError(_ *nats.Conn, err error) {
 }
 
 func (c *Client) onClosed(_ *nats.Conn) {
-	c.setReady(false)
+	c.setConnected(false)
 	c.logger.Debug("NATS connection closed")
 }

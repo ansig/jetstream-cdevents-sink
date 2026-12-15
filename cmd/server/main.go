@@ -40,7 +40,7 @@ func run(ctx context.Context, out io.Writer, getenv func(string) string) error {
 	)
 
 	natsClient := natsx.NewClient(logger, cfg.NATS)
-	healthMonitor.RegisterChecker(natsClient)
+	healthMonitor.RegisterReadinessChecker(natsClient)
 
 	server := server.NewServer(logger, cfg.Server, healthMonitor, reg)
 	healthMonitor.RegisterChecker(server)
@@ -51,6 +51,22 @@ func run(ctx context.Context, out io.Writer, getenv func(string) string) error {
 
 	if err := natsClient.Connect(startupContext); err != nil {
 		logger.Error("Failed to connect NATS client", "error", err.Error())
+		shutdownContext, cancelShutdownContext := context.WithTimeout(
+			context.Background(),
+			time.Duration(cfg.ShutdownGracePeriod),
+		)
+		defer cancelShutdownContext()
+		if shutdownErr := server.Shutdown(shutdownContext); shutdownErr != nil {
+			logger.Error("HTTP server shutdown unsuccessful after startup failure", "error", shutdownErr.Error())
+		}
+		return err
+	}
+
+	if err := natsClient.CheckStreams(startupContext); err != nil {
+		logger.Error("JetStream streams are not ready", "error", err.Error())
+		if shutdownErr := app.GracefulShutdown(logger, cfg, server, natsClient); shutdownErr != nil {
+			logger.Error("Shutdown unsuccessful after startup failure", "error", shutdownErr.Error())
+		}
 		return err
 	}
 
